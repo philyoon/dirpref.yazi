@@ -105,7 +105,9 @@ applies prefs only during a `cd`, so a file appearing doesn't undo a change you 
   key.** Yazi has no event for linemode, and `key-quit` fires only for a key bound to the
   built-in `quit`. A quit sent by a plugin or a script (`ya emit quit`, or `q` bound to
   another plugin's quit command) misses a linemode change made just before; so does a killed
-  process. Sort and hidden are saved immediately. If `q` runs another plugin's quit, put
+  process. So does Yazi's own quit when another plugin's `key-quit` handler cancels it
+  (returns nil) to quit its own way: Yazi runs the handlers in no fixed order, and a cancel
+  skips the ones not run yet. Sort and hidden are saved immediately. If `q` runs another plugin's quit, put
   `plugin dirpref save` first in that binding:
 
   ```toml
