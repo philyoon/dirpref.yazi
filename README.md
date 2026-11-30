@@ -22,7 +22,8 @@ Every per-tab preference Yazi has:
 
 Yazi keeps these prefs per tab, not per folder. So a folder with nothing saved gets your
 `yazi.toml` defaults (`[mgr]`) back when you enter it; otherwise one folder's sort would
-carry into the next. Setting a folder back to the defaults removes its entry.
+carry into the next. Setting a folder back to the defaults, or clearing it (see Setup),
+removes its entry.
 
 While the current folder has an entry, the header shows `[pref]` after its path, so a
 folder that sorts differently from the rest says why.
@@ -37,6 +38,17 @@ Then in `~/.config/yazi/init.lua`:
 
 ```lua
 require("dirpref"):setup()
+```
+
+To clear the current folder's entry (forget its prefs and go back to the defaults), bind
+`plugin dirpref clear` to a key in `~/.config/yazi/keymap.toml`. `, c` is free in Yazi's
+default keymap and sits with the other sort keys:
+
+```toml
+[[mgr.prepend_keymap]]
+on   = [ ",", "c" ]
+run  = "plugin dirpref clear"
+desc = "Clear this folder's saved prefs"
 ```
 
 Remove any `ind-sort` handler you already have (for example the "Folder-specific rules"
@@ -101,7 +113,7 @@ tests/e2e.sh
 ```
 
 Runs a real Yazi in a detached tmux session with only this plugin and the default keymap,
-presses keys with `tmux send-keys`, and checks the JSON store and the screen (16 checks,
+presses keys with `tmux send-keys`, and checks the JSON store and the screen (17 checks,
 about 25 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
 folder after a passing run.
 

@@ -80,11 +80,9 @@ local take_dirty = ya.sync(function(st)
 	return out
 end)
 
-local set_loaded = ya.sync(function(st, prefs)
-	st.prefs, st.loaded = prefs, true
-	ui.render()
-	-- The start folder never got a `cd`, so apply its prefs here.
-	local t = target(st)
+-- Sets the tab's prefs to t. Emitted actions don't fire key-sort / key-hidden, so this
+-- doesn't save anything by itself.
+local function apply(t)
 	ya.emit("sort", {
 		t.sort_by,
 		reverse = t.sort_reverse,
@@ -94,6 +92,24 @@ local set_loaded = ya.sync(function(st, prefs)
 	})
 	ya.emit("hidden", { t.show_hidden and "show" or "hide" })
 	ya.emit("linemode", { t.linemode })
+end
+
+local set_loaded = ya.sync(function(st, prefs)
+	st.prefs, st.loaded = prefs, true
+	ui.render()
+	apply(target(st)) -- the start folder never got a `cd`
+end)
+
+-- Forgets the current folder's entry and puts the defaults back, including any change
+-- not saved yet (a linemode change).
+local clear_current = ya.sync(function(st)
+	local cwd = tostring(cx.active.current.cwd)
+	if st.prefs[cwd] then
+		st.prefs[cwd] = nil
+		st.dirty[cwd] = true
+		ui.render()
+	end
+	apply(defaults())
 end)
 
 local function fail(msg) ya.notify { title = "dirpref", content = msg, timeout = 5, level = "error" } end
@@ -213,6 +229,9 @@ local function entry(_, job)
 			save_current()
 			flush()
 		elseif action == "flush" then
+			flush()
+		elseif action == "clear" then
+			clear_current()
 			flush()
 		end
 	end)

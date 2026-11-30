@@ -150,6 +150,14 @@ keys m n # linemode none
 emit cd "$B"
 check "setting a folder back to the defaults removes its entry" eq "$(store .)" '{}'
 
+emit cd "$A"
+keys , M
+keys .
+keys m s # not saved yet: clear must reset it too
+emit plugin dirpref clear
+check "clear removes the entry and puts the defaults back" \
+	eval 'eq "$(store .)" "{}" && eq "$(first_file)" a_old && not column_has .hid && not column_has 4.9K && not header_has "[pref]"'
+
 # Another Yazi window saved C while this one was running: its entry must survive.
 stop
 echo '{"/elsewhere/C":{"sort_by":"size"}}' >"$STORE"
