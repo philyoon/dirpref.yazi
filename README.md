@@ -1,0 +1,90 @@
+# dirpref.yazi
+
+Remembers sort order, linemode and show-hidden per folder in Yazi. Change them in a folder
+with your usual keys, and Yazi brings them back the next time you enter that folder, even
+after a restart.
+
+Plain Lua, nothing else to install, and no keymap changes. Tested on Yazi 26.9.1.
+
+## What it saves
+
+Every per-tab preference Yazi has:
+
+| Field | Values |
+| --- | --- |
+| `sort_by` | `alphabetical`, `natural`, `mtime`, `btime`, `extension`, `size`, `random`, `none` |
+| `sort_reverse`, `sort_dir_first`, `sort_sensitive`, `sort_translit` | `true` / `false` |
+| `linemode` | `none`, `size`, `mtime`, `btime`, `permissions`, `owner` |
+| `show_hidden` | `true` / `false` |
+
+Yazi keeps these prefs per tab, not per folder. So a folder with nothing saved gets your
+`yazi.toml` defaults (`[mgr]`) back when you enter it; otherwise one folder's sort would
+carry into the next. Setting a folder back to the defaults removes its entry.
+
+## Setup
+
+Put the plugin in Yazi's plugins folder (until it's published, a symlink to this checkout):
+
+```sh
+ln -s /path/to/dirpref.yazi ~/.config/yazi/plugins/dirpref.yazi
+```
+
+Then in `~/.config/yazi/init.lua`:
+
+```lua
+require("dirpref"):setup()
+```
+
+Remove any `ind-sort` handler you already have (for example the "Folder-specific rules"
+tip from the Yazi docs): it would fight with this plugin over the sort order.
+
+## Storage
+
+One JSON file, keyed by each folder's absolute path:
+
+```
+$XDG_STATE_HOME/yazi/dirpref.json      (default ~/.local/state/yazi/dirpref.json)
+```
+
+```json
+{
+  "/Users/me/Downloads": {
+    "sort_by": "mtime", "sort_reverse": true, "sort_dir_first": false,
+    "sort_sensitive": false, "sort_translit": false,
+    "linemode": "mtime", "show_hidden": false
+  }
+}
+```
+
+The file is read once at startup; lookups after that are in memory. It is written only when
+a folder's prefs change: the plugin re-reads it, merges the one changed folder, and swaps
+the new file in with a rename. That way entries saved by another Yazi window are kept. If
+the file can't be parsed, the plugin shows an error and leaves it alone rather than
+overwrite it.
+
+You can edit the file by hand while Yazi is closed. Delete an entry to forget a folder.
+
+## How it works
+
+It uses Yazi's built-in events, taken from the source of the `cd`, `sort` and `hidden`
+actions:
+
+- `ind-stash` fires inside `cd` while the old folder is still current. The plugin compares
+  that folder's prefs with what it entered with, and saves them if they differ.
+- `ind-hidden` and `ind-sort` fire right after, for the new folder. The plugin fills in the
+  saved prefs (or the defaults) and sets the linemode.
+- `key-sort` and `key-hidden` fire when you change sort or hidden by key. The plugin saves
+  right after the change is applied.
+
+`ind-hidden` and `ind-sort` also fire every time files in the folder change. The plugin
+applies prefs only during a `cd`, so a file appearing doesn't undo a change you just made.
+
+## Limits
+
+- **A linemode change made right before quitting is lost.** Yazi has no event for linemode,
+  so it is saved only when you leave the folder. Sort and hidden are saved immediately.
+- **Prefs follow the path.** Rename or move a folder and its prefs stay with the old path.
+- **Only the active tab is tracked.** The plugin reads the active tab's folder and prefs, so a
+  `cd` that happens in a background tab (started by another plugin, for example) is handled
+  as if it were in the active tab.
+- The folder Yazi starts in gets its prefs a moment after startup, once the file is loaded.

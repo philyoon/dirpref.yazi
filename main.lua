@@ -1,0 +1,198 @@
+--- @since 26.9.1
+-- Remembers sort, linemode and show-hidden per folder.
+--
+-- Prefs belong to the tab, not the folder, so every folder without a saved entry gets the
+-- yazi.toml defaults back; otherwise one folder's sort would leak into the next.
+--
+-- Hooks (from Yazi's source, actors mgr:cd / mgr:sort / mgr:hidden):
+--   ind-stash  fires inside `cd` while the old folder is still current: save its prefs.
+--   ind-hidden, ind-sort  fire right after, for the new folder: apply its prefs.
+--   key-sort, key-hidden  fire when the user changes them by key: save right away.
+-- Linemode has no hook, so a linemode change is saved only when leaving the folder.
+
+local FIELDS = {
+	"sort_by",
+	"sort_reverse",
+	"sort_dir_first",
+	"sort_sensitive",
+	"sort_translit",
+	"linemode",
+	"show_hidden",
+}
+
+local function store_path()
+	local base = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+	return base .. "/yazi/dirpref.json"
+end
+
+local function defaults()
+	local d = {}
+	for _, k in ipairs(FIELDS) do
+		d[k] = rt.mgr[k]
+	end
+	return d
+end
+
+local function current()
+	local p, c = cx.active.pref, {}
+	for _, k in ipairs(FIELDS) do
+		c[k] = p[k]
+	end
+	return c
+end
+
+local function same(a, b)
+	for _, k in ipairs(FIELDS) do
+		if a[k] ~= b[k] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Sync. Compares the current folder's prefs with what it should have; on a difference,
+-- updates the in-memory entry and queues the folder for writing.
+local function snapshot(st)
+	if not st.loaded then
+		return
+	end
+	local cwd = tostring(cx.active.current.cwd)
+	local now, def = current(), defaults()
+	if same(now, st.prefs[cwd] or def) then
+		return
+	end
+	st.prefs[cwd] = not same(now, def) and now or nil
+	st.dirty[cwd] = true
+end
+
+local function target(st) return st.prefs[tostring(cx.active.current.cwd)] or defaults() end
+
+local save_current = ya.sync(snapshot)
+
+-- Hands the queued folders over to the async writer: { path = entry or false }.
+local take_dirty = ya.sync(function(st)
+	local out = {}
+	for path in pairs(st.dirty) do
+		out[path] = st.prefs[path] or false
+	end
+	st.dirty = {}
+	return out
+end)
+
+local set_loaded = ya.sync(function(st, prefs)
+	st.prefs, st.loaded = prefs, true
+	-- The start folder never got a `cd`, so apply its prefs here.
+	local t = target(st)
+	ya.emit("sort", {
+		t.sort_by,
+		reverse = t.sort_reverse,
+		dir_first = t.sort_dir_first,
+		sensitive = t.sort_sensitive,
+		translit = t.sort_translit,
+	})
+	ya.emit("hidden", { t.show_hidden and "show" or "hide" })
+	ya.emit("linemode", { t.linemode })
+end)
+
+local function read_file()
+	local f = io.open(store_path(), "r")
+	if not f then
+		return {}
+	end
+	local s = f:read("*a")
+	f:close()
+	local t, err = ya.json_decode(s)
+	if type(t) ~= "table" then
+		ya.notify { title = "dirpref", content = "Can't parse " .. store_path() .. ": " .. tostring(err), timeout = 5, level = "error" }
+		return nil
+	end
+	return t
+end
+
+-- Re-reads the file before writing so entries saved by another Yazi window survive.
+local function flush()
+	local changes = take_dirty()
+	if next(changes) == nil then
+		return
+	end
+	local all = read_file()
+	if not all then
+		return -- Unparsable file: leave it alone rather than overwrite the user's data.
+	end
+	for path, entry in pairs(changes) do
+		all[path] = entry or nil
+	end
+
+	local path = store_path()
+	fs.create("dir_all", Url(path).parent)
+	local s = ya.json_encode(all)
+	local tmp = path .. ".tmp"
+	local f = io.open(tmp, "w")
+	if not f then
+		return
+	end
+	f:write(s)
+	f:close()
+	os.rename(tmp, path)
+end
+
+local function setup(st)
+	st.prefs, st.dirty, st.loaded, st.entering = {}, {}, false, false
+
+	ps.sub("ind-stash", function(body)
+		snapshot(st)
+		if next(st.dirty) then
+			ya.emit("plugin", { "dirpref", "flush" })
+		end
+		st.entering = true
+		return body
+	end)
+
+	-- ind-hidden and ind-sort also fire on every file change (mgr:update_files), so they
+	-- only apply prefs during a `cd`, or they would undo a change not saved yet.
+	ps.sub("ind-hidden", function(body)
+		if st.entering and st.loaded then
+			body.state = target(st).show_hidden and "show" or "hide"
+		end
+		return body
+	end)
+
+	ps.sub("ind-sort", function(body)
+		if not st.entering then
+			return body
+		end
+		st.entering = false
+		if not st.loaded then
+			return body
+		end
+		local t = target(st)
+		body.by, body.reverse, body.dir_first = t.sort_by, t.sort_reverse, t.sort_dir_first
+		body.sensitive, body.translit = t.sort_sensitive, t.sort_translit
+		ya.emit("linemode", { t.linemode })
+		return body
+	end)
+
+	-- Fired before the change is applied; the job runs after it, so it sees the new prefs.
+	local function save_after(body)
+		ya.emit("plugin", { "dirpref", "save" })
+		return body
+	end
+	ps.sub("key-sort", save_after)
+	ps.sub("key-hidden", save_after)
+
+	ya.emit("plugin", { "dirpref", "load" })
+end
+
+local function entry(_, job)
+	local action = job.args[1]
+	if action == "load" then
+		set_loaded(read_file() or {})
+	elseif action == "save" then
+		save_current()
+		flush()
+	elseif action == "flush" then
+		flush()
+	end
+end
+
+return { setup = setup, entry = entry }
