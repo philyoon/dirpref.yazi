@@ -137,6 +137,11 @@ before it ships.
 Keys go through tmux rather than `ya emit-to` because `key-sort` and `key-hidden` fire only
 for real key presses.
 
+Developing from a checkout symlinked into `~/.config/yazi/plugins` while `package.toml` also
+lists the plugin: `ya pkg install` and `upgrade` write the published files through the
+symlink and leave them read-only (`chmod u+w` them again), and abort the whole command when
+the checkout differs from the pinned revision.
+
 Hook handlers (`ps.sub`) run in sync context: an async call there (`fs.*`) raises "attempt
 to yield from outside a coroutine", and an error in a hook silently cancels the action, so
 `q` just does nothing. Wrap a suspect handler in `pcall` and write the error to a file to
