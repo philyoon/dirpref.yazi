@@ -23,10 +23,8 @@ carry into the next. Setting a folder back to the defaults removes its entry.
 
 ## Setup
 
-Put the plugin in Yazi's plugins folder (until it's published, a symlink to this checkout):
-
 ```sh
-ln -s /path/to/dirpref.yazi ~/.config/yazi/plugins/dirpref.yazi
+ya pkg add philyoon/dirpref
 ```
 
 Then in `~/.config/yazi/init.lua`:
@@ -103,3 +101,13 @@ folder after a passing run.
 
 Keys go through tmux rather than `ya emit-to` because `key-sort` and `key-hidden` fire only
 for real key presses.
+
+## See also
+
+- [pref-by-location.yazi](https://github.com/boydaihungst/pref-by-location.yazi) (deprecated):
+  the same idea, with a save key instead of saving automatically, plus rules that match
+  folders by Lua pattern.
+
+## License
+
+MIT
