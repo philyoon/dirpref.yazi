@@ -117,6 +117,10 @@ presses keys with `tmux send-keys`, and checks the JSON store and the screen (17
 about 25 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
 folder after a passing run.
 
+CI runs it on every push against the pinned Yazi release (`test.yml`), and once a week
+against Yazi's nightly build (`nightly.yml`), so a change in an upcoming release shows up
+before it ships.
+
 Keys go through tmux rather than `ya emit-to` because `key-sort` and `key-hidden` fire only
 for real key presses.
 

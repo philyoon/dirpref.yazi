@@ -1,0 +1,47 @@
+name: nightly
+
+# The e2e test against Yazi's nightly build, once a week. It runs on its own schedule, not
+# on push, so a nightly change can't block a push; a failure means an upcoming Yazi release
+# changed something the plugin hooks (see test.yml), and GitHub emails the repo owner.
+on:
+  schedule:
+    - cron: "0 14 * * 1" # Mondays 14:00 UTC
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            yazi: yazi-x86_64-unknown-linux-gnu
+          - os: macos-latest
+            yazi: yazi-aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    env:
+      E2E_DELAY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tmux and jq
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y tmux jq
+          else
+            brew install tmux jq
+          fi
+
+      - name: Install Yazi nightly
+        run: |
+          curl -fsSL -o yazi.zip "https://github.com/sxyazi/yazi/releases/download/nightly/${{ matrix.yazi }}.zip"
+          unzip -q yazi.zip
+          mkdir -p "$HOME/.local/bin"
+          cp "${{ matrix.yazi }}/yazi" "${{ matrix.yazi }}/ya" "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Versions
+        run: yazi --version
+
+      - name: End-to-end tests
+        run: tests/e2e.sh
