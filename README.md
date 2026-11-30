@@ -88,3 +88,17 @@ applies prefs only during a `cd`, so a file appearing doesn't undo a change you 
   `cd` that happens in a background tab (started by another plugin, for example) is handled
   as if it were in the active tab.
 - The folder Yazi starts in gets its prefs a moment after startup, once the file is loaded.
+
+## Development
+
+```sh
+tests/e2e.sh
+```
+
+Runs a real Yazi in a detached tmux session with only this plugin and the default keymap,
+presses keys with `tmux send-keys`, and checks the JSON store and the screen (12 checks,
+about 25 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
+folder after a passing run.
+
+Keys go through tmux rather than `ya emit-to` because `key-sort` and `key-hidden` fire only
+for real key presses.
