@@ -1,0 +1,49 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # A real Yazi in tmux, driven with real key presses. The Yazi version is pinned: the
+  # plugin hooks events read from Yazi's source (ind-stash, ind-sort, key-sort, ...), not
+  # a documented API, so a new Yazi release is something to test on purpose.
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            yazi: yazi-x86_64-unknown-linux-gnu
+          - os: macos-latest
+            yazi: yazi-aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    env:
+      YAZI_VERSION: v26.9.1
+      E2E_DELAY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tmux and jq
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y tmux jq
+          else
+            brew install tmux jq
+          fi
+
+      - name: Install Yazi
+        run: |
+          curl -fsSL -o yazi.zip "https://github.com/sxyazi/yazi/releases/download/$YAZI_VERSION/${{ matrix.yazi }}.zip"
+          unzip -q yazi.zip
+          mkdir -p "$HOME/.local/bin"
+          cp "${{ matrix.yazi }}/yazi" "${{ matrix.yazi }}/ya" "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Versions
+        run: yazi --version
+
+      - name: End-to-end tests
+        run: tests/e2e.sh

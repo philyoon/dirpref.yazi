@@ -4,6 +4,7 @@
 # fire), and check the JSON store and the screen. Needs yazi + ya, tmux, jq.
 #
 #   tests/e2e.sh
+#   E2E_DELAY=1 tests/e2e.sh    slower machines: seconds to wait after each key (default 0.4)
 #
 # Everything lives in a fresh temp folder: Yazi config (only this plugin, default keymap),
 # XDG_STATE_HOME for the store, and two test folders A and B.
@@ -18,6 +19,7 @@ ID=$(((RANDOM << 15 | RANDOM) + 100000))
 STORE="$WORK/state/yazi/dirpref.json"
 A="$WORK/A"
 B="$WORK/B"
+DELAY=${E2E_DELAY:-0.4}
 
 passed=0
 failed=0
@@ -48,7 +50,7 @@ start() {
 	tmux -L "$SOCK" new-session -d -x 120 -y 15 \
 		"cd '$1' && YAZI_CONFIG_HOME='$WORK/cfg' XDG_STATE_HOME='$WORK/state' TMPDIR='$WORK/tmp/' yazi --client-id $ID"
 	wait_for "Yazi to start" pane_has "$(basename "$1")"
-	sleep 0.5 # let the plugin's load job finish
+	sleep "$DELAY" # let the plugin's load job finish
 }
 
 stop() {
@@ -58,12 +60,12 @@ stop() {
 
 keys() {
 	tmux -L "$SOCK" send-keys "$@"
-	sleep 0.4
+	sleep "$DELAY"
 }
 
 emit() {
 	TMPDIR="$WORK/tmp/" ya emit-to "$ID" "$@"
-	sleep 0.4
+	sleep "$DELAY"
 }
 
 # The current-folder column: the text between the first and second │ of each line.

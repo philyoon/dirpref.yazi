@@ -1,10 +1,13 @@
 # dirpref.yazi
 
+[![test](https://github.com/philyoon/dirpref.yazi/actions/workflows/test.yml/badge.svg)](https://github.com/philyoon/dirpref.yazi/actions/workflows/test.yml)
+
 Remembers sort order, linemode and show-hidden per folder in Yazi. Change them in a folder
 with your usual keys, and Yazi brings them back the next time you enter that folder, even
 after a restart.
 
-Plain Lua, nothing else to install, and no keymap changes. Tested on Yazi 26.9.1.
+Plain Lua, nothing else to install, and no keymap changes. Tested on Yazi 26.9.1, on macOS
+and Linux (CI runs both).
 
 ## What it saves
 
