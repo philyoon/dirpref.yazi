@@ -92,14 +92,17 @@ actions:
   saved prefs (or the defaults) and sets the linemode.
 - `key-sort` and `key-hidden` fire when you change sort or hidden by key. The plugin saves
   right after the change is applied.
+- `key-quit` and `key-close` fire when you quit or close a tab by key. The plugin saves the
+  current folder's prefs on the spot, which catches a linemode change made just before.
 
 `ind-hidden` and `ind-sort` also fire every time files in the folder change. The plugin
 applies prefs only during a `cd`, so a file appearing doesn't undo a change you just made.
 
 ## Limits
 
-- **A linemode change made right before quitting is lost.** Yazi has no event for linemode,
-  so it is saved only when you leave the folder. Sort and hidden are saved immediately.
+- **Linemode is saved when you leave the folder, quit or close the tab.** Yazi has no event
+  for linemode, so a change is missed if Yazi quits some other way than a key (`ya emit quit`
+  from a script, a killed process). Sort and hidden are saved immediately.
 - **Prefs follow the path.** Rename or move a folder and its prefs stay with the old path.
 - **Only the active tab is tracked.** The plugin reads the active tab's folder and prefs, so a
   `cd` that happens in a background tab (started by another plugin, for example) is handled
@@ -113,8 +116,8 @@ tests/e2e.sh
 ```
 
 Runs a real Yazi in a detached tmux session with only this plugin and the default keymap,
-presses keys with `tmux send-keys`, and checks the JSON store and the screen (17 checks,
-about 25 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
+presses keys with `tmux send-keys`, and checks the JSON store and the screen (19 checks,
+about 30 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
 folder after a passing run.
 
 CI runs it on every push against the pinned Yazi release (`test.yml`), and once a week

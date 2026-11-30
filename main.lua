@@ -8,7 +8,8 @@
 --   ind-stash  fires inside `cd` while the old folder is still current: save its prefs.
 --   ind-hidden, ind-sort  fire right after, for the new folder: apply its prefs.
 --   key-sort, key-hidden  fire when the user changes them by key: save right away.
--- Linemode has no hook, so a linemode change is saved only when leaving the folder.
+--   key-quit, key-close  fire before quitting or closing a tab by key: save right away.
+-- Linemode has no hook, so a linemode change is saved when leaving the folder or quitting.
 
 local FIELDS = {
 	"sort_by",
@@ -70,15 +71,17 @@ local function target(st) return st.prefs[tostring(cx.active.current.cwd)] or de
 
 local save_current = ya.sync(snapshot)
 
--- Hands the queued folders over to the async writer: { path = entry or false }.
-local take_dirty = ya.sync(function(st)
+-- Hands the queued folders over to the writer: { path = entry or false }.
+local function take(st)
 	local out = {}
 	for path in pairs(st.dirty) do
 		out[path] = st.prefs[path] or false
 	end
 	st.dirty = {}
 	return out
-end)
+end
+
+local take_dirty = ya.sync(take)
 
 -- Sets the tab's prefs to t. Emitted actions don't fire key-sort / key-hidden, so this
 -- doesn't save anything by itself.
@@ -130,8 +133,8 @@ local function read_file()
 end
 
 -- Re-reads the file before writing so entries saved by another Yazi window survive.
-local function flush()
-	local changes = take_dirty()
+-- Runs in both contexts: as a plugin job, and inside the key-quit / key-close hooks.
+local function write(changes)
 	if next(changes) == nil then
 		return
 	end
@@ -145,11 +148,8 @@ local function flush()
 
 	-- On failure the changes stay in memory for this session but are not retried.
 	local path = store_path()
-	local ok, err = fs.create("dir_all", Url(path).parent)
-	local s, f, tmp
-	if ok then
-		s, err = ya.json_encode(all)
-	end
+	local s, err = ya.json_encode(all)
+	local ok, f, tmp
 	if s then
 		tmp = path .. ".tmp"
 		f, err = io.open(tmp, "w")
@@ -165,6 +165,8 @@ local function flush()
 		fail("Can't save " .. path .. ": " .. tostring(err))
 	end
 end
+
+local function flush() write(take_dirty()) end
 
 local function setup(st)
 	st.prefs, st.dirty, st.loaded, st.entering = {}, {}, false, false
@@ -210,6 +212,16 @@ local function setup(st)
 	ps.sub("key-sort", save_after)
 	ps.sub("key-hidden", save_after)
 
+	-- Catches a linemode change not saved yet. Writes here, not in a plugin job: quitting
+	-- shuts plugins down before a queued job would run.
+	local function save_now(body)
+		snapshot(st)
+		write(take(st))
+		return body
+	end
+	ps.sub("key-quit", save_now)
+	ps.sub("key-close", save_now)
+
 	-- "[pref]" after the path while the folder has its own entry, so a folder that sorts
 	-- differently from the rest says why.
 	Header:children_add(function(self)
@@ -224,6 +236,9 @@ local function entry(_, job)
 	-- Yazi drops errors raised in a plugin job without showing them, so surface them here.
 	local ok, err = pcall(function()
 		if action == "load" then
+			-- Made here because write() also runs in hooks, where async fs calls can't.
+			-- A failure shows up later as "Can't save".
+			fs.create("dir_all", Url(store_path()).parent)
 			set_loaded(read_file() or {})
 		elseif action == "save" then
 			save_current()

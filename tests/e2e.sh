@@ -74,6 +74,7 @@ column() { tmux -L "$SOCK" capture-pane -p | sed -n '2,$p' | awk -F'│' '{ prin
 first_file() { column | grep -oE '[A-Za-z0-9_.]+' | head -1; }
 pane_has() { tmux -L "$SOCK" capture-pane -p | grep -qF -- "$1"; }
 column_has() { column | grep -qF -- "$1"; }
+quit_done() { ! tmux -L "$SOCK" has-session 2>/dev/null; }
 header_has() { tmux -L "$SOCK" capture-pane -p | sed -n 1p | grep -qF -- "$1"; }
 
 # jq expression against the store; prints "(no file)" when it's missing.
@@ -157,6 +158,17 @@ keys m s # not saved yet: clear must reset it too
 emit plugin dirpref clear
 check "clear removes the entry and puts the defaults back" \
 	eval 'eq "$(store .)" "{}" && eq "$(first_file)" a_old && not column_has .hid && not column_has 4.9K && not header_has "[pref]"'
+
+keys m s
+keys q
+wait_for "Yazi to quit" quit_done
+check "quitting saves a linemode change" eq "$(store ".[\"$A\"].linemode")" '"size"'
+
+start "$A"
+keys m n
+keys C-c # close: quits on the last tab
+wait_for "Yazi to quit" quit_done
+check "closing the last tab saves a linemode change" eq "$(store .)" '{}'
 
 # Another Yazi window saved C while this one was running: its entry must survive.
 stop
