@@ -140,7 +140,10 @@ for real key presses.
 Developing from a checkout symlinked into `~/.config/yazi/plugins` while `package.toml` also
 lists the plugin: `ya pkg install` and `upgrade` write the published files through the
 symlink and leave them read-only (`chmod u+w` them again), and abort the whole command when
-the checkout differs from the pinned revision.
+the checkout differs from the pinned revision. So `ya pkg upgrade` can't bump the pin after a
+push; get the new `rev` and `hash` from a throwaway config instead: put a `package.toml` with
+only this entry (old pin) in an empty folder, run `YAZI_CONFIG_HOME=<folder> ya pkg install`,
+then `YAZI_CONFIG_HOME=<folder> ya pkg upgrade philyoon/dirpref`, and copy the two lines over.
 
 Hook handlers (`ps.sub`) run in sync context: an async call there (`fs.*`) raises "attempt
 to yield from outside a coroutine", and an error in a hook silently cancels the action, so
