@@ -92,17 +92,27 @@ actions:
   saved prefs (or the defaults) and sets the linemode.
 - `key-sort` and `key-hidden` fire when you change sort or hidden by key. The plugin saves
   right after the change is applied.
-- `key-quit` and `key-close` fire when you quit or close a tab by key. The plugin saves the
-  current folder's prefs on the spot, which catches a linemode change made just before.
+- `key-quit` and `key-close` fire when you quit or close a tab with a key bound to Yazi's own
+  `quit` or `close`. The plugin saves the current folder's prefs on the spot, which catches a
+  linemode change made just before.
 
 `ind-hidden` and `ind-sort` also fire every time files in the folder change. The plugin
 applies prefs only during a `cd`, so a file appearing doesn't undo a change you just made.
 
 ## Limits
 
-- **Linemode is saved when you leave the folder, quit or close the tab.** Yazi has no event
-  for linemode, so a change is missed if Yazi quits some other way than a key (`ya emit quit`
-  from a script, a killed process). Sort and hidden are saved immediately.
+- **Linemode is saved when you leave the folder, close the tab, or quit with Yazi's own quit
+  key.** Yazi has no event for linemode, and `key-quit` fires only for a key bound to the
+  built-in `quit`. A quit sent by a plugin or a script (`ya emit quit`, or `q` bound to
+  another plugin's quit command) misses a linemode change made just before; so does a killed
+  process. Sort and hidden are saved immediately. If `q` runs another plugin's quit, put
+  `plugin dirpref save` first in that binding:
+
+  ```toml
+  [[mgr.prepend_keymap]]
+  on  = "q"
+  run = [ "plugin dirpref save", "plugin other-plugin quit" ]
+  ```
 - **Prefs follow the path.** Rename or move a folder and its prefs stay with the old path.
 - **Only the active tab is tracked.** The plugin reads the active tab's folder and prefs, so a
   `cd` that happens in a background tab (started by another plugin, for example) is handled

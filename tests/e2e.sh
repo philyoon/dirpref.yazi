@@ -193,6 +193,17 @@ keys , M
 check "a failed save is reported" wait_for "the error" pane_has "Can't save"
 chmod 755 "$WORK/state/yazi"
 
+# A store that can't be read must not turn `q` into a dead key (an error in a hook
+# cancels the action).
+stop
+rm -f "$STORE"
+mkdir "$STORE"
+start "$A"
+keys m s
+keys q
+check "quitting still works when saving fails" wait_for "Yazi to quit" quit_done
+rmdir "$STORE"
+
 echo
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

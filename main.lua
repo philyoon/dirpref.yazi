@@ -214,9 +214,16 @@ local function setup(st)
 
 	-- Catches a linemode change not saved yet. Writes here, not in a plugin job: quitting
 	-- shuts plugins down before a queued job would run.
+	-- An error in a hook cancels the action, which would leave `q` doing nothing, so any
+	-- failure is reported and the quit or close always goes through.
 	local function save_now(body)
-		snapshot(st)
-		write(take(st))
+		local ok, err = pcall(function()
+			snapshot(st)
+			write(take(st))
+		end)
+		if not ok then
+			fail("Couldn't save before quitting: " .. tostring(err))
+		end
 		return body
 	end
 	ps.sub("key-quit", save_now)
