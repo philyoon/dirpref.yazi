@@ -24,6 +24,9 @@ Yazi keeps these prefs per tab, not per folder. So a folder with nothing saved g
 `yazi.toml` defaults (`[mgr]`) back when you enter it; otherwise one folder's sort would
 carry into the next. Setting a folder back to the defaults removes its entry.
 
+While the current folder has an entry, the header shows `[pref]` after its path, so a
+folder that sorts differently from the rest says why.
+
 ## Setup
 
 ```sh
@@ -98,7 +101,7 @@ tests/e2e.sh
 ```
 
 Runs a real Yazi in a detached tmux session with only this plugin and the default keymap,
-presses keys with `tmux send-keys`, and checks the JSON store and the screen (14 checks,
+presses keys with `tmux send-keys`, and checks the JSON store and the screen (16 checks,
 about 25 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
 folder after a passing run.
 

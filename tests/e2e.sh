@@ -74,6 +74,7 @@ column() { tmux -L "$SOCK" capture-pane -p | sed -n '2,$p' | awk -F'│' '{ prin
 first_file() { column | grep -oE '[A-Za-z0-9_.]+' | head -1; }
 pane_has() { tmux -L "$SOCK" capture-pane -p | grep -qF -- "$1"; }
 column_has() { column | grep -qF -- "$1"; }
+header_has() { tmux -L "$SOCK" capture-pane -p | sed -n 1p | grep -qF -- "$1"; }
 
 # jq expression against the store; prints "(no file)" when it's missing.
 store() { [ -f "$STORE" ] && jq -c "$1" "$STORE" || echo "(no file)"; }
@@ -111,10 +112,12 @@ not() { ! "$@"; }
 start "$A"
 check "starts with the defaults (alphabetical, hidden off)" \
 	eval 'eq "$(first_file)" a_old && not column_has .hid && eq "$(store .)" "(no file)"'
+check "no [pref] marker without an entry" not header_has "[pref]"
 
 keys , M # sort mtime --reverse, linemode mtime (default keymap)
 check "sort change is saved right away" \
 	eq "$(store ".[\"$A\"] | [.sort_by, .sort_reverse]")" '["mtime",true]'
+check "the header shows [pref] once the folder has an entry" wait_for "the marker" header_has "[pref]"
 
 keys .
 check "hidden change is saved right away" eq "$(store ".[\"$A\"].show_hidden")" true
@@ -125,12 +128,12 @@ check "linemode change waits until leaving the folder" eq "$(store ".[\"$A\"].li
 emit cd "$B"
 check "leaving the folder saves its linemode" eq "$(store ".[\"$A\"].linemode")" '"size"'
 check "a folder with no entry gets the defaults" \
-	eval 'not column_has .bhid && not column_has 0B && eq "$(store "has(\"$B\")")" false'
+	eval 'not column_has .bhid && not column_has 0B && eq "$(store "has(\"$B\")")" false && not header_has "[pref]"'
 
 echo new >"$A/m_mid"
 emit cd "$A"
 check "entering the folder applies its prefs" \
-	eval 'eq "$(first_file)" m_mid && column_has .hid && column_has 4.9K'
+	eval 'eq "$(first_file)" m_mid && column_has .hid && column_has 4.9K && header_has "[pref]"'
 
 stop
 start "$A"

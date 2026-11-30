@@ -63,6 +63,7 @@ local function snapshot(st)
 	end
 	st.prefs[cwd] = not same(now, def) and now or nil
 	st.dirty[cwd] = true
+	ui.render() -- the header marker depends on st.prefs
 end
 
 local function target(st) return st.prefs[tostring(cx.active.current.cwd)] or defaults() end
@@ -81,6 +82,7 @@ end)
 
 local set_loaded = ya.sync(function(st, prefs)
 	st.prefs, st.loaded = prefs, true
+	ui.render()
 	-- The start folder never got a `cd`, so apply its prefs here.
 	local t = target(st)
 	ya.emit("sort", {
@@ -191,6 +193,12 @@ local function setup(st)
 	end
 	ps.sub("key-sort", save_after)
 	ps.sub("key-hidden", save_after)
+
+	-- "[pref]" after the path while the folder has its own entry, so a folder that sorts
+	-- differently from the rest says why.
+	Header:children_add(function(self)
+		return st.prefs[tostring(self._current.cwd)] and ui.Span(" [pref]"):style(th.mgr.cwd) or ""
+	end, 1100, Header.LEFT)
 
 	ya.emit("plugin", { "dirpref", "load" })
 end
