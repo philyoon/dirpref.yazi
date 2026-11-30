@@ -94,6 +94,8 @@ local set_loaded = ya.sync(function(st, prefs)
 	ya.emit("linemode", { t.linemode })
 end)
 
+local function fail(msg) ya.notify { title = "dirpref", content = msg, timeout = 5, level = "error" } end
+
 local function read_file()
 	local f = io.open(store_path(), "r")
 	if not f then
@@ -103,7 +105,7 @@ local function read_file()
 	f:close()
 	local t, err = ya.json_decode(s)
 	if type(t) ~= "table" then
-		ya.notify { title = "dirpref", content = "Can't parse " .. store_path() .. ": " .. tostring(err), timeout = 5, level = "error" }
+		fail("Can't parse " .. store_path() .. ": " .. tostring(err))
 		return nil
 	end
 	return t
@@ -123,17 +125,27 @@ local function flush()
 		all[path] = entry or nil
 	end
 
+	-- On failure the changes stay in memory for this session but are not retried.
 	local path = store_path()
-	fs.create("dir_all", Url(path).parent)
-	local s = ya.json_encode(all)
-	local tmp = path .. ".tmp"
-	local f = io.open(tmp, "w")
-	if not f then
-		return
+	local ok, err = fs.create("dir_all", Url(path).parent)
+	local s, f, tmp
+	if ok then
+		s, err = ya.json_encode(all)
 	end
-	f:write(s)
-	f:close()
-	os.rename(tmp, path)
+	if s then
+		tmp = path .. ".tmp"
+		f, err = io.open(tmp, "w")
+	end
+	if f then
+		ok, err = f:write(s)
+		f:close()
+		if ok then
+			ok, err = os.rename(tmp, path)
+		end
+	end
+	if not (f and ok) then
+		fail("Can't save " .. path .. ": " .. tostring(err))
+	end
 end
 
 local function setup(st)
@@ -185,13 +197,19 @@ end
 
 local function entry(_, job)
 	local action = job.args[1]
-	if action == "load" then
-		set_loaded(read_file() or {})
-	elseif action == "save" then
-		save_current()
-		flush()
-	elseif action == "flush" then
-		flush()
+	-- Yazi drops errors raised in a plugin job without showing them, so surface them here.
+	local ok, err = pcall(function()
+		if action == "load" then
+			set_loaded(read_file() or {})
+		elseif action == "save" then
+			save_current()
+			flush()
+		elseif action == "flush" then
+			flush()
+		end
+	end)
+	if not ok then
+		fail(tostring(action) .. " failed: " .. tostring(err))
 	end
 end
 

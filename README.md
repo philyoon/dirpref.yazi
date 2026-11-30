@@ -60,7 +60,8 @@ The file is read once at startup; lookups after that are in memory. It is writte
 a folder's prefs change: the plugin re-reads it, merges the one changed folder, and swaps
 the new file in with a rename. That way entries saved by another Yazi window are kept. If
 the file can't be parsed, the plugin shows an error and leaves it alone rather than
-overwrite it.
+overwrite it. A save that fails (a read-only folder, a full disk) also shows an error;
+the change still applies for the rest of the session but is not saved.
 
 You can edit the file by hand while Yazi is closed. Delete an entry to forget a folder.
 
@@ -96,7 +97,7 @@ tests/e2e.sh
 ```
 
 Runs a real Yazi in a detached tmux session with only this plugin and the default keymap,
-presses keys with `tmux send-keys`, and checks the JSON store and the screen (12 checks,
+presses keys with `tmux send-keys`, and checks the JSON store and the screen (14 checks,
 about 25 seconds). Needs `yazi`, `ya`, `tmux` and `jq`. Set `E2E_KEEP=1` to keep the temp
 folder after a passing run.
 

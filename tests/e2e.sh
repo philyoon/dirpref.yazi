@@ -158,6 +158,15 @@ echo 'not json' >"$STORE"
 start "$A"
 keys , M
 check "an unparsable store is left alone" eq "$(cat "$STORE")" 'not json'
+check "an unparsable store is reported" pane_has "Can't parse"
+
+stop
+echo '{}' >"$STORE"
+chmod 555 "$WORK/state/yazi"
+start "$A"
+keys , M
+check "a failed save is reported" wait_for "the error" pane_has "Can't save"
+chmod 755 "$WORK/state/yazi"
 
 echo
 echo "$passed passed, $failed failed"
